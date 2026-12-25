@@ -15,15 +15,15 @@ import logging
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-# ── Dynamic path resolution (mirrors main.py) ──────────────────────────────
-if getattr(sys, 'frozen', False):
-    bundle_dir = sys._MEIPASS
-    current_dir = os.path.dirname(sys.executable)
-else:
-    bundle_dir = os.path.dirname(os.path.abspath(__file__))
-    current_dir = bundle_dir
+# ── Dynamic path resolution (supports source, portable, and installed builds) ──
+_early_bundle_dir = sys._MEIPASS if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
+if _early_bundle_dir not in sys.path:
+    sys.path.insert(0, _early_bundle_dir)
 
-sys.path.insert(0, bundle_dir)
+from paths import get_bundle_dir, get_data_dir, get_icon_path
+
+bundle_dir = get_bundle_dir()
+current_dir = get_data_dir()
 
 # ── Design Tokens (matches Aura web palette) ────────────────────────────────
 BG_DEEPEST  = "#020617"   # slate-950
@@ -143,10 +143,10 @@ class AuraControlPanel:
         self.root.resizable(True, True)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
-        # Try to set a taskbar icon (requires icon.ico next to exe)
+        # Try to set a taskbar/window icon from bundle or executable directory
         try:
-            ico = os.path.join(current_dir, "aura.ico")
-            if os.path.exists(ico):
+            ico = get_icon_path()
+            if ico and os.path.exists(ico):
                 self.root.iconbitmap(ico)
         except Exception:
             pass

@@ -76,21 +76,42 @@ if exist "dist\Aura.exe" (
 )
 pause
 
+:: ── Step 7: Optional Inno Setup Installer ────────────────
+echo.
+set "ISCC_EXE="
+where ISCC.exe >nul 2>&1
+if %errorLevel% equ 0 (
+    for /f "delims=" %%i in ('where ISCC.exe') do set "ISCC_EXE=%%i"
+) else if exist "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" (
+    set "ISCC_EXE=C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+)
+if defined ISCC_EXE (
+    echo [STEP 7] Compiling Windows 11 Setup Installer with Inno Setup...
+    "%ISCC_EXE%" /DMyAppVersion=1.0.0 "installer\aura_setup.iss"
+) else (
+    echo [INFO] Inno Setup (ISCC.exe) not found - skipping Setup installer compilation.
+)
+
 :: ── Done ─────────────────────────────────────────────────
 cls
 echo.
 echo  ======================================================
-echo   [SUCCESS] Aura.exe built successfully!
+echo   [SUCCESS] Aura build completed successfully!
 echo.
-echo   Location: %~dp0dist\Aura.exe
+echo   Portable EXE: %~dp0dist\Aura.exe
+if exist "dist-installer\Aura-Setup-v1.0.0.exe" echo   Installer:    %~dp0dist-installer\Aura-Setup-v1.0.0.exe
 echo.
 echo   To distribute:
-echo   * Copy  dist\Aura.exe  to the target Windows machine
-echo   * Place it in any folder and double-click to run
-echo   * It will auto-create .env in the same folder
+echo   * Run Aura-Setup-v1.0.0.exe (recommended installer)
+echo   * Or copy dist\Aura.exe to any folder and double-click
+echo   * Installed mode stores .env/go2rtc in %%APPDATA%%\Aura
 echo   * Browser opens automatically to http://localhost:8000
 echo  ======================================================
 echo.
 
-explorer "%~dp0dist"
+if exist "dist-installer\Aura-Setup-v1.0.0.exe" (
+    explorer "%~dp0dist-installer"
+) else (
+    explorer "%~dp0dist"
+)
 pause

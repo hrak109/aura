@@ -73,11 +73,12 @@ hiddenimports += [
     'threading',
     'signal',
     'webbrowser',
+    'paths',
 ]
 
 a = Analysis(
     ['launcher.py'],
-    pathex=[],
+    pathex=['.'],
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,

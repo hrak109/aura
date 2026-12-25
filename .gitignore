@@ -28,9 +28,10 @@ Desktop.ini
 *.sln
 *.swp
 
-# PyInstaller standalone compiler directories
+# PyInstaller & Inno Setup build directories
 build/
 dist/
+dist-installer/
 .env*
 *.db
 

@@ -1,75 +1,147 @@
-# Aura by Haistellar
+<div align="center">
 
-**Aura** is a low-latency home security streaming matrix designed for Wyze cameras. It bridges your Wyze camera network with high-performance local WebRTC live feeds via an interactive glassmorphic web dashboard and a native Windows GUI control panel.
+# Aura
 
----
+### *Live Home Security Streaming Matrix for Wyze Cameras*
 
-## ✨ Key Features
+A sleek, glassmorphic, low-latency home security streaming matrix designed for **Wyze cameras** on Windows 11. Aura bridges your Wyze camera network with real-time local **WebRTC** live feeds powered by `go2rtc`—complete with a native Windows control panel and an interactive web dashboard accessible across your home network.
 
-- **Low-Latency WebRTC Streaming:**
-  - Powered by the native `go2rtc` streaming engine, delivering real-time peer-to-peer WebRTC streams directly to your browser and local network devices.
-  - Automatic HD/SD stream quality switching based on tile size, DTLS fallbacks, and an intelligent stream watchdog with PC sleep/wake recovery.
-- **Native Windows GUI Control Panel:**
-  - Dedicated dark-themed desktop launcher (`launcher.py`) with live color-coded system logs, configurable auto-restart intervals, one-click stream reboot, and clean shutdown controls.
-- **Interactive Matrix Dashboard:**
-  - Drag-and-drop camera reordering and direct corner-drag column span resizing (`1` to `5` columns).
-  - Customizable video aspect schemes (*Stretch*, *Crop*, *Fit*) and system accent themes (*Emerald*, *Cyan*, *Violet*, *Amber*).
-- **Plug-and-Play Setup Wizard:**
-  - Step-by-step web wizard (`/setup`) that validates Wyze credentials, writes persistent `.env` configurations, and hot-boots camera discovery without manual file editing.
-- **Hardened Local Controls:**
-  - Administrative operations (Stream Reboot, Core Server Shutdown) are protected by host loopback origin checks (`127.0.0.1` / `::1`) and session authentication.
+[![Platform](https://img.shields.io/badge/Platform-Windows%2011%20(x64)-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/hrak109/aura/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/hrak109/aura?style=for-the-badge&label=Download&color=c084fc)](https://github.com/hrak109/aura/releases/latest)
+[![License](https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge)](LICENSE)
+[![Haistellar](https://img.shields.io/badge/By-Haistellar-6366f1?style=for-the-badge)](https://haistellar.com/products/aura)
+
+</div>
 
 ---
 
-## 🚀 Quick Start
+## 📥 Download & Install (Windows 11)
 
-### Option 1: Standalone Windows Executable (`Aura.exe`)
-1. Build `dist\Aura.exe` using `build_exe_windows.bat` (or download a pre-built release).
-2. Place `Aura.exe` in a dedicated folder (e.g., `C:\Aura\`) and double-click to launch.
-3. The Aura Control Panel will start the background server and automatically open `http://localhost:8000` in your browser.
-4. Complete the **Aura Setup Wizard** on first launch.
+### Option 1: Windows 11 Installer *(Recommended)*
+1. Go to the **[Latest Release](https://github.com/hrak109/aura/releases/latest)**.
+2. Download **`Aura-Setup-v1.0.0.exe`**.
+3. Double-click the installer and follow the setup wizard:
+   - Installs cleanly to `C:\Program Files\Aura`.
+   - Creates **Start Menu** and **Desktop** shortcuts (optional).
+   - Automatically configures **Windows Defender Firewall** rules for LAN streaming (ports `8000`, `1984`, `8555` TCP/UDP) and removes them cleanly on uninstall.
+   - Optional **Launch automatically when Windows starts** checkbox.
+   - Stores your configuration (`.env`), `go2rtc.exe`, and logs in **`%APPDATA%\Aura\`** so updates never wipe your setup.
+   - Cleanly removable anytime from **Windows Settings → Apps → Installed apps → Aura**.
 
-### Option 2: Run from Python Source
-1. Ensure **Python 3.10+** is installed and added to your `PATH`.
-2. Right-click `run_aura.bat` and select **Run as Administrator** (or run `python launcher.py` / `python main.py`).
-   - `run_aura.bat` automatically configures Windows Defender Firewall inbound rules for Ports `8000` (Web UI), `1984` (go2rtc API), and `8555` (WebRTC Media TCP/UDP), installs `requirements.txt`, and launches the portal.
-3. Open `http://localhost:8000` in your browser.
+> **Windows SmartScreen Notice:** Because this free open-source release is not signed with a paid EV code-signing certificate, Windows may show *"Windows protected your PC"*. Click **More info** → **Run anyway** to proceed. You can verify the download hash against `SHA256SUMS.txt` attached to every release.
+
+### Option 2: Portable Executable (`Aura.exe`)
+1. Download **`Aura.exe`** from the **[Latest Release](https://github.com/hrak109/aura/releases/latest)**.
+2. Place `Aura.exe` inside a dedicated folder (for example, `C:\Aura\`).
+3. Double-click `Aura.exe` to start—your `.env`, `go2rtc.exe`, and logs will be created next to it.
+   - *Note:* If you want phones or other PCs on your Wi-Fi to view streams in portable mode, allow Windows Firewall access when prompted (or open TCP `8000`, TCP `1984`, and TCP/UDP `8555`).
+
+### Option 3: Run from Python Source
+1. Ensure **Python 3.10+** is installed with **Add Python to PATH** enabled.
+2. Clone this repository:
+   ```powershell
+   git clone https://github.com/hrak109/aura.git
+   cd aura
+   ```
+3. Right-click `run_aura.bat` and select **Run as Administrator** (automatically sets up Firewall rules and installs dependencies), **or** run:
+   ```powershell
+   pip install -r requirements.txt
+   python launcher.py
+   ```
+4. Open **`http://localhost:8000`** in your browser.
 
 ---
 
-## 🔑 Initial Setup Wizard
+## 🔑 First-Time Setup Wizard
 
-On first launch, Aura redirects to `/setup`:
+On first launch, Aura opens the setup wizard at `http://localhost:8000/setup`:
 
 1. **Wyze Account Credentials:** Enter your Wyze account email and password.
-2. **Wyze Developer API Keys:** Enter your **Key ID** (`WYZE_CLIENT_ID`) and **Key Secret** (`WYZE_API_KEY`) from the [Wyze Developer Console](https://developer-api-console.wyze.com/).
-3. **Aura Local Dashboard Password:** Set an access code used to log into the dashboard from devices on your local network.
+2. **Wyze Developer API Keys:** Enter your **Key ID** (`WYZE_CLIENT_ID`) and **Key Secret** (`WYZE_API_KEY`).
+   - Generate these for free at the [Wyze Developer Console](https://developer-api-console.wyze.com/).
+3. **Aura Local Dashboard Password:** Choose a password to protect your camera grid when accessed from other devices on your local network.
 4. Click **Launch Aura!**:
-   - Credentials are saved locally to `.env` (excluded from version control via `.gitignore`).
-   - Aura discovers your cameras via the Wyze API, downloads `go2rtc.exe` if needed, generates `go2rtc.yaml`, and starts live WebRTC streaming.
+   - Credentials are saved locally to `.env` (`%APPDATA%\Aura\.env` when installed via Setup, or next to `Aura.exe` in portable mode).
+   - Aura automatically discovers your Wyze cameras, downloads the `go2rtc` streaming engine if missing, generates `go2rtc.yaml`, and starts live WebRTC streaming.
 
 ---
 
-## 🛠️ Project Structure
+## 📱 Viewing Streams on Phones, Tablets & Other LAN Devices
 
+1. Check the **SERVER URL** displayed in the Aura Control Panel (e.g., `http://192.168.1.42:8000`).
+2. Open that address from any phone, tablet, or computer connected to the **same home Wi-Fi / LAN**.
+3. Log in with the dashboard password you created during setup.
+
+**Network Ports Used:**
+| Port | Protocol | Purpose |
+| :--- | :--- | :--- |
+| `8000` | TCP | Aura Web Dashboard & Setup Portal |
+| `1984` | TCP | `go2rtc` Signaling & Stream API |
+| `8555` | TCP / UDP | WebRTC Media Streaming |
+
+---
+
+## ✨ Features
+
+- **Low-Latency WebRTC Streaming:** Powered by `go2rtc` for near-instant live feeds with automatic HD/SD quality switching based on tile size, DTLS fallback, and a stream watchdog with sleep/wake recovery.
+- **Native Windows Control Panel:** Dark-themed desktop launcher with live color-coded system logs, configurable auto-restart intervals (`1 Hour` – `3 Days` or `Never`), one-click stream reboot, and clean shutdown.
+- **Interactive Matrix Dashboard:** Drag-and-drop camera reordering, corner-drag column span resizing (`1`–`5` columns), aspect modes (*Stretch*, *Crop*, *Fit*), and accent themes (*Emerald*, *Cyan*, *Violet*, *Amber*).
+- **Plug-and-Play Setup Wizard:** Guided browser setup with zero manual YAML or `.env` editing.
+- **Hardened Local Controls:** Sensitive admin actions (Stream Reboot, Core Server Shutdown) enforce host loopback checks (`127.0.0.1` / `::1`) and session authentication.
+
+---
+
+## ❓ Troubleshooting & FAQ
+
+- **Windows Defender SmartScreen says "Unknown Publisher"**: Click **More info** → **Run anyway**. Check `SHA256SUMS.txt` on the release page with PowerShell: `Get-FileHash .\Aura-Setup-v1.0.0.exe -Algorithm SHA256`.
+- **Other devices on Wi-Fi can't connect**: Verify both devices are on the same local network, your Windows network profile is set to **Private** (not Public), and ports `8000`, `1984`, and `8555` are allowed in Windows Defender Firewall.
+- **Cameras don't load after password/key change**: Delete `.env` inside `%APPDATA%\Aura\` (or next to your portable `Aura.exe`) and relaunch Aura to rerun the Setup Wizard.
+- **Where are my files stored?**
+  - **Installer mode:** `%APPDATA%\Aura\` (`.env`, `go2rtc.exe`, `go2rtc.yaml`, `go2rtc.log`)
+  - **Portable / Source mode:** Same folder as `Aura.exe` or `main.py`
+
+---
+
+## 🛠️ Building from Source
+
+```powershell
+# On Windows 11 with Python 3.10+ (and optional Inno Setup 6)
+build_exe_windows.bat
 ```
+
+- Portable executable output: `dist\Aura.exe`
+- Windows 11 Setup installer output (when Inno Setup 6 is installed): `dist-installer\Aura-Setup-v1.0.0.exe`
+
+Official releases are automatically built on `windows-latest` and published via [GitHub Actions](.github/workflows/release.yml) whenever a `v*.*.*` tag is pushed.
+
+---
+
+## 📁 Project Structure
+
+```text
 aura/
-├── launcher.py               # Native Windows Tkinter GUI control panel & server manager
-├── main.py                   # FastAPI backend, Wyze discovery, and go2rtc lifecycle controller
+├── launcher.py                 # Native Windows Tkinter control panel & server manager
+├── main.py                     # FastAPI backend, Wyze discovery & go2rtc controller
+├── paths.py                    # Portable vs installed (%APPDATA%\Aura) path resolver
 ├── templates/
-│   ├── dashboard.html        # Live WebRTC camera grid dashboard
-│   ├── login.html            # Session authentication gateway
-│   └── setup.html            # First-run credential setup wizard
-├── aura.spec                 # PyInstaller standalone executable specification
-├── aura.ico                  # Application icon
-├── build_exe_windows.bat     # One-click Windows .exe builder
-├── build_exe.sh              # CLI PyInstaller build script
-├── run_aura.bat              # Direct administrator launcher with firewall setup
-└── requirements.txt          # Python dependencies
+│   ├── dashboard.html          # Live WebRTC camera grid dashboard
+│   ├── login.html              # Session authentication gateway
+│   └── setup.html              # First-run credential setup wizard
+├── installer/
+│   ├── aura_setup.iss          # Inno Setup Windows 11 installer script
+│   └── .installed              # Marker file enabling %APPDATA%\Aura mode
+├── .github/workflows/
+│   └── release.yml             # Automated Windows build & GitHub Release workflow
+├── aura.spec                   # PyInstaller standalone executable specification
+├── aura.ico                    # Application icon
+├── build_exe_windows.bat       # Local Windows .exe + installer builder
+├── run_aura.bat                # Run from source with firewall setup
+├── requirements.txt            # Python dependencies
+└── LICENSE                     # MIT License
 ```
 
 ---
 
 ## 📄 License
 
-MIT License — Haistellar.
+Licensed under the [MIT License](LICENSE) — © 2026 [Haistellar](https://haistellar.com).

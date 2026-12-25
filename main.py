@@ -17,15 +17,11 @@ from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 from wyze_sdk import Client
 
-# Dynamic path resolution to support single-file Windows compilation
-if getattr(sys, 'frozen', False):
-    # Running inside PyInstaller standalone bundle
-    bundle_dir = sys._MEIPASS
-    current_dir = os.path.dirname(sys.executable)
-else:
-    # Running inside standard raw python commandline environment
-    bundle_dir = os.path.dirname(os.path.abspath(__file__))
-    current_dir = bundle_dir
+from paths import get_bundle_dir, get_data_dir
+
+# Dynamic path resolution to support source, portable, and installed Windows builds
+bundle_dir = get_bundle_dir()
+current_dir = get_data_dir()
 
 # 1. Zero-dependency .env loader (reads from persistent directory next to exe)
 def load_env_file():
@@ -109,6 +105,29 @@ WYZE_CLIENT_ID = os.environ.get("WYZE_CLIENT_ID", "")
 WYZE_API_KEY = os.environ.get("WYZE_API_KEY", "")
 WEB_PASSWORD = os.environ.get("WEB_PASSWORD", "aura")
 
+def _extract_go2rtc_binary(zip_bytes: bytes, dest_dir: str) -> str:
+    """Safely extract only go2rtc.exe from zip_bytes into dest_dir."""
+    base_real = os.path.realpath(dest_dir)
+    target_path = os.path.join(dest_dir, "go2rtc.exe")
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as z:
+        member = None
+        for info in z.infolist():
+            norm_name = info.filename.replace("\\", "/")
+            if norm_name.startswith("/") or ".." in norm_name.split("/"):
+                continue
+            resolved = os.path.realpath(os.path.join(base_real, norm_name))
+            if not resolved.startswith(base_real + os.sep):
+                continue
+            if os.path.basename(norm_name).lower() == "go2rtc.exe" and not info.is_dir():
+                member = info
+                break
+        if member is None:
+            raise FileNotFoundError("go2rtc.exe not found in downloaded archive")
+        with z.open(member) as src, open(target_path, "wb") as dst:
+            dst.write(src.read())
+    return target_path
+
+
 def download_go2rtc():
     """
     Downloads and extracts go2rtc.exe if not already present.
@@ -129,8 +148,7 @@ def download_go2rtc():
         with urllib.request.urlopen(req, context=ctx) as response:
             zip_data = response.read()
         
-        with zipfile.ZipFile(io.BytesIO(zip_data)) as z:
-            z.extractall(current_dir)
+        exe_path = _extract_go2rtc_binary(zip_data, current_dir)
         print("[SUCCESS] go2rtc.exe extracted successfully!")
         return exe_path
     except Exception as e:

@@ -74,7 +74,6 @@ if exist "dist\Aura.exe" (
     echo [DEBUG] Last 20 lines of build_log.txt:
     powershell -command "Get-Content build_log.txt -Tail 20"
 )
-pause
 
 :: ── Step 7: Optional Inno Setup Installer ────────────────
 echo.

@@ -106,25 +106,42 @@ WYZE_API_KEY = os.environ.get("WYZE_API_KEY", "")
 WEB_PASSWORD = os.environ.get("WEB_PASSWORD", "aura")
 
 def _extract_go2rtc_binary(zip_bytes: bytes, dest_dir: str) -> str:
-    """Safely extract only go2rtc.exe from zip_bytes into dest_dir."""
+    """Safely extract the go2rtc Windows binary from zip_bytes as dest_dir/go2rtc.exe."""
     base_real = os.path.realpath(dest_dir)
     target_path = os.path.join(dest_dir, "go2rtc.exe")
+    tmp_path = os.path.join(dest_dir, "go2rtc.exe.tmp")
     with zipfile.ZipFile(io.BytesIO(zip_bytes)) as z:
-        member = None
+        preferred = None
+        fallback = None
         for info in z.infolist():
+            if info.is_dir():
+                continue
             norm_name = info.filename.replace("\\", "/")
             if norm_name.startswith("/") or ".." in norm_name.split("/"):
                 continue
             resolved = os.path.realpath(os.path.join(base_real, norm_name))
             if not resolved.startswith(base_real + os.sep):
                 continue
-            if os.path.basename(norm_name).lower() == "go2rtc.exe" and not info.is_dir():
-                member = info
+            base_name = os.path.basename(norm_name).lower()
+            if base_name == "go2rtc.exe":
+                preferred = info
                 break
+            if base_name.startswith("go2rtc") and base_name.endswith(".exe") and fallback is None:
+                fallback = info
+        member = preferred or fallback
         if member is None:
-            raise FileNotFoundError("go2rtc.exe not found in downloaded archive")
-        with z.open(member) as src, open(target_path, "wb") as dst:
-            dst.write(src.read())
+            raise FileNotFoundError("go2rtc Windows executable not found in downloaded archive")
+        try:
+            with z.open(member) as src, open(tmp_path, "wb") as dst:
+                dst.write(src.read())
+            os.replace(tmp_path, target_path)
+        except Exception:
+            if os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
+            raise
     return target_path
 
 
@@ -133,7 +150,7 @@ def download_go2rtc():
     Downloads and extracts go2rtc.exe if not already present.
     """
     exe_path = os.path.join(current_dir, "go2rtc.exe")
-    if os.path.exists(exe_path):
+    if os.path.exists(exe_path) and os.path.getsize(exe_path) > 0:
         return exe_path
     
     print("[INFO] Downloading native go2rtc streaming engine...")

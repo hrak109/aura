@@ -6,6 +6,8 @@
 
 A sleek, glassmorphic, low-latency home security streaming matrix designed for **Wyze cameras** on Windows 11. Aura bridges your Wyze camera network with real-time local **WebRTC** live feeds powered by `go2rtc`—complete with a native Windows control panel and an interactive web dashboard accessible across your home network.
 
+> **Compatibility Note:** Aura uses the Wyze API and currently supports **Wyze cameras and products only**.
+
 [![Platform](https://img.shields.io/badge/Platform-Windows%2011%20(x64)-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/hrak109/aura/releases/latest)
 [![Latest Release](https://img.shields.io/github/v/release/hrak109/aura?style=for-the-badge&label=Download&color=c084fc)](https://github.com/hrak109/aura/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge)](LICENSE)

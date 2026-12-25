@@ -175,9 +175,13 @@ jobs:
             if ($uninst.ExitCode -ne 0) { throw "Uninstaller exited with code $($uninst.ExitCode)" }
             Start-Sleep -Seconds 2
             if (Test-Path (Join-Path $installDir "Aura.exe")) { throw "Aura.exe still exists after uninstall!" }
-            & netsh.exe advfirewall firewall show rule name="Aura Web Portal" | Out-Null
-            if ($LASTEXITCODE -eq 0) { throw "Firewall rule 'Aura Web Portal' still exists after uninstall!" }
+            foreach ($rule in @("Aura Web Portal", "Aura WebRTC Stream", "Aura WebRTC Media (TCP)", "Aura WebRTC Media (UDP)")) {
+              $remaining = Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue
+              if ($remaining) { throw "Firewall rule '$rule' still exists after uninstall!" }
+            }
             Write-Host "[PASS] Aura install, upgrade, and uninstall smoke test passed!"
+            $global:LASTEXITCODE = 0
+            exit 0
           } catch {
             Write-Host "::error::Aura smoke test failed in phase [$phase]: $($_.Exception.Message)"
             exit 1

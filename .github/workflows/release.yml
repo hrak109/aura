@@ -85,9 +85,11 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           $ErrorActionPreference = "Stop"
-
-          Write-Host "1) Running Windows Python checks for paths.py & _extract_go2rtc_binary..."
-          @'
+          $phase = "init"
+          try {
+            $phase = "1-python-checks"
+            Write-Host "1) Running Windows Python checks for paths.py & _extract_go2rtc_binary..."
+            @'
           import ast, io, os, sys, tempfile, zipfile
           sys.path.insert(0, os.getcwd())
           import paths
@@ -107,67 +109,79 @@ jobs:
                   z.writestr("go2rtc_windows_amd64.exe", b"win64-bin")
               out = extract_fn(buf.getvalue(), tmp)
               assert out == os.path.join(tmp, "go2rtc.exe")
-              assert open(out, "rb").read() == b"win64-bin"
+              with open(out, "rb") as rf:
+                  assert rf.read() == b"win64-bin"
               assert os.listdir(tmp) == ["go2rtc.exe"]
           print("[PASS] Aura Windows Python checks")
           '@ | python -
+            if ($LASTEXITCODE -ne 0) { throw "Python checks exited with $LASTEXITCODE" }
 
-          $setupExe = (Resolve-Path "dist-installer\Aura-Setup-v$env:VERSION.exe").Path
-          $installDir = "C:\Program Files\Aura"
+            $setupExe = (Resolve-Path "dist-installer\Aura-Setup-v$env:VERSION.exe").Path
+            $installDir = "C:\Program Files\Aura"
 
-          Write-Host "2) Running silent install..."
-          $p = Start-Process -Wait -PassThru -FilePath $setupExe -ArgumentList "/VERYSILENT","/NORESTART","/SUPPRESSMSGBOXES","/TASKS=desktopicon,firewall"
-          if ($p.ExitCode -ne 0) { throw "Installer exited with code $($p.ExitCode)" }
+            $phase = "2-install"
+            Write-Host "2) Running silent install..."
+            $p = Start-Process -Wait -PassThru -FilePath $setupExe -ArgumentList "/VERYSILENT","/NORESTART","/SUPPRESSMSGBOXES","/TASKS=desktopicon,firewall"
+            if ($p.ExitCode -ne 0) { throw "Installer exited with code $($p.ExitCode)" }
 
-          Write-Host "3) Verifying installed files..."
-          foreach ($f in @("Aura.exe", ".installed", "aura.ico", "LICENSE", "README.md", "unins000.exe")) {
-            $path = Join-Path $installDir $f
-            if (-not (Test-Path $path)) { throw "Missing installed file: $path" }
-          }
-
-          Write-Host "4) Verifying Windows Defender Firewall rules..."
-          foreach ($rule in @("Aura Web Portal", "Aura WebRTC Stream", "Aura WebRTC Media (TCP)", "Aura WebRTC Media (UDP)")) {
-            $out = & netsh.exe advfirewall firewall show rule name="$rule"
-            if ($LASTEXITCODE -ne 0) { throw "Missing firewall rule: $rule" }
-          }
-
-          Write-Host "5) Launching installed Aura.exe and verifying /setup responds..."
-          $appProc = Start-Process -PassThru -FilePath (Join-Path $installDir "Aura.exe")
-          $ok = $false
-          for ($i = 0; $i -lt 50; $i++) {
-            Start-Sleep -Milliseconds 500
-            if ($appProc.HasExited) {
-              throw "Aura.exe exited prematurely with code $($appProc.ExitCode)"
+            $phase = "3-verify-files"
+            Write-Host "3) Verifying installed files..."
+            foreach ($f in @("Aura.exe", ".installed", "aura.ico", "LICENSE", "README.md", "unins000.exe")) {
+              $path = Join-Path $installDir $f
+              if (-not (Test-Path $path)) { throw "Missing installed file: $path" }
             }
-            try {
-              $resp = Invoke-WebRequest -Uri "http://127.0.0.1:8000/setup" -UseBasicParsing -TimeoutSec 2
-              if ($resp.StatusCode -eq 200 -and $resp.Content -match "Aura") {
-                $ok = $true
-                break
+
+            $phase = "4-verify-firewall"
+            Write-Host "4) Verifying Windows Defender Firewall rules..."
+            foreach ($rule in @("Aura Web Portal", "Aura WebRTC Stream", "Aura WebRTC Media (TCP)", "Aura WebRTC Media (UDP)")) {
+              & netsh.exe advfirewall firewall show rule name="$rule" | Out-Null
+              if ($LASTEXITCODE -ne 0) { throw "Missing firewall rule: $rule" }
+            }
+
+            $phase = "5-launch-and-http"
+            Write-Host "5) Launching installed Aura.exe and verifying /setup responds..."
+            $appProc = Start-Process -PassThru -FilePath (Join-Path $installDir "Aura.exe")
+            $ok = $false
+            for ($i = 0; $i -lt 50; $i++) {
+              Start-Sleep -Milliseconds 500
+              if ($appProc.HasExited) {
+                throw "Aura.exe exited prematurely with code $($appProc.ExitCode)"
               }
-            } catch {}
-          }
-          if (-not $ok) { throw "Aura /setup endpoint did not respond with HTTP 200 within 25s!" }
-          if (-not (Test-Path "$env:APPDATA\Aura")) {
-            throw "Expected data directory $env:APPDATA\Aura was not created!"
-          }
-          Write-Host "[PASS] Aura.exe running, /setup HTTP 200, and %APPDATA%\Aura created"
+              try {
+                $resp = Invoke-WebRequest -Uri "http://127.0.0.1:8000/setup" -UseBasicParsing -TimeoutSec 2
+                if ($resp.StatusCode -eq 200 -and $resp.Content -match "Aura") {
+                  $ok = $true
+                  break
+                }
+              } catch {}
+            }
+            if (-not $ok) { throw "Aura /setup endpoint did not respond with HTTP 200 within 25s!" }
+            if (-not (Test-Path "$env:APPDATA\Aura")) {
+              throw "Expected data directory $env:APPDATA\Aura was not created!"
+            }
+            Write-Host "[PASS] Aura.exe running, /setup HTTP 200, and %APPDATA%\Aura created"
 
-          Write-Host "6) Verifying silent upgrade while Aura.exe is still running..."
-          $p2 = Start-Process -Wait -PassThru -FilePath $setupExe -ArgumentList "/VERYSILENT","/NORESTART","/SUPPRESSMSGBOXES"
-          if ($p2.ExitCode -ne 0) { throw "Upgrade installer exited with code $($p2.ExitCode)" }
-          if (-not (Test-Path (Join-Path $installDir "Aura.exe"))) { throw "Aura.exe missing after upgrade!" }
+            $phase = "6-upgrade-while-running"
+            Write-Host "6) Verifying silent upgrade while Aura.exe is still running..."
+            $p2 = Start-Process -Wait -PassThru -FilePath $setupExe -ArgumentList "/VERYSILENT","/NORESTART","/SUPPRESSMSGBOXES"
+            if ($p2.ExitCode -ne 0) { throw "Upgrade installer exited with code $($p2.ExitCode)" }
+            if (-not (Test-Path (Join-Path $installDir "Aura.exe"))) { throw "Aura.exe missing after upgrade!" }
 
-          Write-Host "7) Relaunching Aura.exe and verifying clean uninstall while running..."
-          Start-Process -FilePath (Join-Path $installDir "Aura.exe") | Out-Null
-          Start-Sleep -Seconds 3
-          $uninst = Start-Process -Wait -PassThru -FilePath (Join-Path $installDir "unins000.exe") -ArgumentList "/VERYSILENT","/NORESTART"
-          if ($uninst.ExitCode -ne 0) { throw "Uninstaller exited with code $($uninst.ExitCode)" }
-          Start-Sleep -Seconds 2
-          if (Test-Path (Join-Path $installDir "Aura.exe")) { throw "Aura.exe still exists after uninstall!" }
-          & netsh.exe advfirewall firewall show rule name="Aura Web Portal" | Out-Null
-          if ($LASTEXITCODE -eq 0) { throw "Firewall rule 'Aura Web Portal' still exists after uninstall!" }
-          Write-Host "[PASS] Aura install, upgrade, and uninstall smoke test passed!"
+            $phase = "7-uninstall-while-running"
+            Write-Host "7) Relaunching Aura.exe and verifying clean uninstall while running..."
+            Start-Process -FilePath (Join-Path $installDir "Aura.exe") | Out-Null
+            Start-Sleep -Seconds 3
+            $uninst = Start-Process -Wait -PassThru -FilePath (Join-Path $installDir "unins000.exe") -ArgumentList "/VERYSILENT","/NORESTART"
+            if ($uninst.ExitCode -ne 0) { throw "Uninstaller exited with code $($uninst.ExitCode)" }
+            Start-Sleep -Seconds 2
+            if (Test-Path (Join-Path $installDir "Aura.exe")) { throw "Aura.exe still exists after uninstall!" }
+            & netsh.exe advfirewall firewall show rule name="Aura Web Portal" | Out-Null
+            if ($LASTEXITCODE -eq 0) { throw "Firewall rule 'Aura Web Portal' still exists after uninstall!" }
+            Write-Host "[PASS] Aura install, upgrade, and uninstall smoke test passed!"
+          } catch {
+            Write-Host "::error::Aura smoke test failed in phase [$phase]: $($_.Exception.Message)"
+            exit 1
+          }
 
       - name: Generate SHA-256 checksums
         shell: pwsh
